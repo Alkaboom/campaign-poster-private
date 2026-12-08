@@ -1,0 +1,8 @@
+#!/bin/bash
+# Runs the kit with its own Python environment.
+KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ ! -x "$KIT/.venv/bin/python" ]; then
+  echo "Not set up yet. Run: bash \"$KIT/setup/mac-setup.sh\"" >&2
+  exit 1
+fi
+PYTHONUNBUFFERED=1 PYTHONPATH="$KIT${PYTHONPATH:+:$PYTHONPATH}" exec "$KIT/.venv/bin/python" -m campaign_poster "$@"

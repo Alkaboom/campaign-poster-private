@@ -1,0 +1,12 @@
+.venv/
+engine/
+profiles/
+logs/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.bak
+.DS_Store
+*.mp4
+*.mov

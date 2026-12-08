@@ -1,0 +1,42 @@
+{
+  "name": "pump-it",
+  "caption": "Day 1 vs day 30 with Pump It 💪",
+  "hashtags": [
+    "pumpit",
+    "fitness",
+    "ad"
+  ],
+  "delay_minutes": [
+    3,
+    7
+  ],
+  "headless": false,
+  "accounts": [
+    {
+      "platform": "tiktok",
+      "profile": "pumpit_tt",
+      "enabled": false
+    },
+    {
+      "platform": "tiktok",
+      "profile": "pumpit_tt2",
+      "enabled": false
+    },
+    {
+      "platform": "instagram",
+      "profile": "pumpit_ig",
+      "enabled": false
+    },
+    {
+      "platform": "facebook_page",
+      "profile": "yami_meta",
+      "page": "Pump It Daily",
+      "enabled": false
+    },
+    {
+      "platform": "youtube",
+      "profile": "pumpit_yt",
+      "enabled": false
+    }
+  ]
+}

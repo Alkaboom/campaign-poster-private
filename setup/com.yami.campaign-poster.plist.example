@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Optional: start the watcher automatically when you log in to your Mac.
+     1. Replace KIT_PATH below with the full path of the campaign-poster folder.
+     2. cp setup/com.yami.campaign-poster.plist.example ~/Library/LaunchAgents/com.yami.campaign-poster.plist
+     3. launchctl load ~/Library/LaunchAgents/com.yami.campaign-poster.plist
+     Stop with: launchctl unload ~/Library/LaunchAgents/com.yami.campaign-poster.plist
+     The confirm dialog still appears before anything is posted. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.yami.campaign-poster</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>KIT_PATH/bin/campaign-poster</string>
+    <string>watch</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>KIT_PATH/logs/watcher.out.log</string>
+  <key>StandardErrorPath</key><string>KIT_PATH/logs/watcher.err.log</string>
+</dict>
+</plist>

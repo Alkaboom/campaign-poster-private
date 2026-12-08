@@ -1,0 +1,14 @@
+[project]
+name = "campaign-poster"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["patchright==1.58.2"]
+
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
