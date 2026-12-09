@@ -1,0 +1,8 @@
+{
+  "name": "Gymbeam",
+  "caption": "",
+  "hashtags": [],
+  "delay_minutes": [2.0, 5.0],
+  "headless": false,
+  "accounts": [{"platform": "tiktok", "profile": "Gymbeam_tt", "enabled": false}]
+}

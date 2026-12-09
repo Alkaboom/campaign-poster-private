@@ -1,0 +1,14 @@
+{
+  "name": "cantina",
+  "caption": "POV: you finally found the app that does it for you 👀\nLink in bio.",
+  "hashtags": ["cantina", "ad", "ugc"],
+  "title": "\"Small\" Christmas Tree Prank On Dad 😭🎄 #shorts",
+  "delay_minutes": [2, 5],
+  "headless": false,
+  "accounts": [
+    {"platform": "tiktok", "profile": "kanes_pranks"},
+    {"platform": "instagram", "profile": "kanes_pranks"},
+    {"platform": "facebook_page", "profile": "kanes_pranks_fb", "page": "Kanes Pranks", "page_id": "61591538717706", "enabled": false},
+    {"platform": "youtube", "profile": "kanes_prank", "visibility": "public"}
+  ]
+}
