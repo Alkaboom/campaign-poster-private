@@ -55,8 +55,8 @@ echo "==> Example campaigns"
 cat <<MSG
 
 Done. Next:
-  1. Edit ~/Campaigns/cantina/campaign.json and ~/Campaigns/pump-it/campaign.json (your profile names).
-  2. Log in once per account:   $KIT/bin/campaign-poster login tiktok:cantina_tt   (etc.)
+  1. Edit ~/Campaigns/brand-a/campaign.json and ~/Campaigns/brand-b/campaign.json (your profile names).
+  2. Log in once per account:   $KIT/bin/campaign-poster login tiktok:branda_tt   (etc.)
   3. Check logins:             $KIT/bin/campaign-poster check
   4. Start watching:           $KIT/bin/campaign-poster watch
   Or use the dashboard:        $KIT/bin/campaign-poster ui   (or double-click "Campaign Poster" on your Desktop)

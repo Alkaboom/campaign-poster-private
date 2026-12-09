@@ -106,7 +106,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("login", help="open a browser window and log in to one account yourself")
-    s.add_argument("account", help="platform:profile, e.g. tiktok:cantina_tt")
+    s.add_argument("account", help="platform:profile, e.g. tiktok:branda_tt")
     s.set_defaults(func=cmd_login)
 
     s = sub.add_parser("check", help="check saved logins (all accounts in all campaigns if none given)")
@@ -118,11 +118,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_list)
 
     s = sub.add_parser("post", help="post one video now (asks first)")
-    s.add_argument("campaign", help="campaign folder name (e.g. cantina) or path")
+    s.add_argument("campaign", help="campaign folder name (e.g. brand-a) or path")
     s.add_argument("video", help="video file (path, or name inside the campaign folder)")
     s.add_argument("--dry-run", action="store_true", help="show what would happen, post nothing")
     s.add_argument("--yes", action="store_true", help="skip the confirm dialog (not recommended)")
-    s.add_argument("--only", help="comma list of platform:profile to (re)try, e.g. tiktok:cantina_tt")
+    s.add_argument("--only", help="comma list of platform:profile to (re)try, e.g. tiktok:branda_tt")
     s.add_argument("--no-move", action="store_true", help="leave the video where it is afterwards")
     s.set_defaults(func=cmd_post)
 
@@ -139,7 +139,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--no-open", action="store_true", help="don't open the browser automatically")
     s.set_defaults(func=cmd_ui)
 
-    s = sub.add_parser("init-examples", help="create ~/Campaigns/cantina and ~/Campaigns/pump-it")
+    s = sub.add_parser("init-examples", help="create ~/Campaigns/brand-a and ~/Campaigns/brand-b")
     s.set_defaults(func=cmd_init_examples)
     return p
 

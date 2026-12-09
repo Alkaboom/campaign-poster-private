@@ -1,0 +1,14 @@
+{
+  "name": "brand-a",
+  "caption": "POV: you finally found the app that does it for you 👀\nLink in bio.",
+  "hashtags": ["branda", "ad", "promo"],
+  "title": "My brand in 30 seconds",
+  "delay_minutes": [2, 5],
+  "headless": false,
+  "accounts": [
+    {"platform": "tiktok", "profile": "my_account"},
+    {"platform": "instagram", "profile": "my_account"},
+    {"platform": "facebook_page", "profile": "my_facebook", "page": "My Page"},
+    {"platform": "youtube", "profile": "my_channel", "visibility": "public"}
+  ]
+}

@@ -21,7 +21,7 @@ def ui(kit, monkeypatch):
     app.port = httpd.server_address[1]
     httpd.RequestHandlerClass = server.make_handler(app)  # rebuild with the real port
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    make_campaign(kit, "cantina", delay_minutes=[0, 0])
+    make_campaign(kit, "brand-a", delay_minutes=[0, 0])
     yield app, kit
     httpd.shutdown()
 
@@ -66,7 +66,7 @@ def test_page_and_ping_and_guards(ui):
 def test_state_lists_campaign_accounts(ui):
     app, _ = ui
     s, st = call(app, "GET", "/api/state")
-    assert s == 200 and st["campaigns"][0]["folder"] == "cantina"
+    assert s == 200 and st["campaigns"][0]["folder"] == "brand-a"
     keys = [a["key"] for a in st["campaigns"][0]["accounts"]]
     assert keys == ["tiktok:tt1", "instagram:ig1", "facebook_page:meta1", "youtube:yt1"]
     assert all(a["status"] is None for a in st["campaigns"][0]["accounts"])
@@ -75,16 +75,16 @@ def test_state_lists_campaign_accounts(ui):
 def test_upload_dry_run_and_real_post_flow(ui, monkeypatch):
     app, kit = ui
     data = b"\x00" * 5000
-    s, r = call(app, "POST", "/api/upload?campaign=cantina&filename=../../evil%20clip.mp4", raw=data)
+    s, r = call(app, "POST", "/api/upload?campaign=brand-a&filename=../../evil%20clip.mp4", raw=data)
     assert s == 200 and r["name"] == "evil clip.mp4" and r["size"] == 5000
-    staged = kit / "Campaigns" / "cantina" / "staging" / "evil clip.mp4"
+    staged = kit / "Campaigns" / "brand-a" / "staging" / "evil clip.mp4"
     assert staged.read_bytes() == data
-    assert call(app, "POST", "/api/upload?campaign=cantina&filename=x.exe", raw=b"abc")[0] == 400
+    assert call(app, "POST", "/api/upload?campaign=brand-a&filename=x.exe", raw=b"abc")[0] == 400
     assert call(app, "POST", "/api/upload?campaign=nope&filename=x.mp4", raw=b"abc")[0] == 404
     assert call(app, "POST", "/api/upload?campaign=..&filename=x.mp4", raw=b"abc")[0] == 400
 
     # no confirmation flag -> refused, nothing runs
-    body = {"campaign": "cantina", "file": "evil clip.mp4", "caption": "Hi #x", "dry_run": False}
+    body = {"campaign": "brand-a", "file": "evil clip.mp4", "caption": "Hi #x", "dry_run": False}
     assert call(app, "POST", "/api/post", body)[0] == 400 and app.job is None
     bad = call(app, "POST", "/api/post", {**body, "confirmed": True, "accounts": ["tiktok:nope"]})
     assert bad[0] == 400
@@ -113,14 +113,14 @@ def test_upload_dry_run_and_real_post_flow(ui, monkeypatch):
     assert s == 200
     job = wait_job(app)
     assert job["state"] == "done" and uploads == ["tiktok", "youtube"]
-    assert not staged.exists() and list((kit / "Campaigns" / "cantina" / "posted").glob("*evil clip.mp4"))
+    assert not staged.exists() and list((kit / "Campaigns" / "brand-a" / "posted").glob("*evil clip.mp4"))
     st = call(app, "GET", "/api/state")[1]
     assert st["recent"][0]["status"] == "published" and st["recent"][0]["url"].startswith("https://example/")
 
 
 def test_second_post_while_running_is_refused_and_cancel(ui, monkeypatch):
     app, kit = ui
-    folder = kit / "Campaigns" / "cantina"
+    folder = kit / "Campaigns" / "brand-a"
     (folder / "staging").mkdir()
     for n in ("a.mp4", "b.mp4"):
         (folder / "staging" / n).write_bytes(b"x")
@@ -128,7 +128,7 @@ def test_second_post_while_running_is_refused_and_cancel(ui, monkeypatch):
     cfg["delay_minutes"] = [10, 10]
     (folder / "campaign.json").write_text(json.dumps(cfg))
     monkeypatch.setattr(runner, "get_adapter", lambda p: type("F", (), {"upload": lambda self, j: UploadResult("published")})())
-    base = {"campaign": "cantina", "caption": "c", "confirmed": True}
+    base = {"campaign": "brand-a", "caption": "c", "confirmed": True}
     assert call(app, "POST", "/api/post", {**base, "file": "a.mp4"})[0] == 200
     time.sleep(0.5)  # now waiting 10 minutes before account 2
     assert call(app, "POST", "/api/post", {**base, "file": "b.mp4"})[0] == 409
@@ -139,13 +139,13 @@ def test_second_post_while_running_is_refused_and_cancel(ui, monkeypatch):
 
 def test_save_campaign_validation_and_backup(ui):
     app, kit = ui
-    cfg = kit / "Campaigns" / "cantina" / "campaign.json"
-    good = {"folder": "cantina", "caption": "New cap", "hashtags": "#a, b", "title": "T", "delay_minutes": [1, 2],
+    cfg = kit / "Campaigns" / "brand-a" / "campaign.json"
+    good = {"folder": "brand-a", "caption": "New cap", "hashtags": "#a, b", "title": "T", "delay_minutes": [1, 2],
             "headless": False, "accounts": [{"platform": "tiktok", "profile": "x1", "enabled": True},
                                            {"platform": "fb_page", "profile": "m", "page": "Pg", "page_id": "123"}]}
     assert call(app, "POST", "/api/campaign/save", good)[0] == 200
     saved = json.loads(cfg.read_text())
-    assert saved["hashtags"] == ["a", "b"] and saved["accounts"][1]["page"] == "Pg" and saved["name"] == "cantina"
+    assert saved["hashtags"] == ["a", "b"] and saved["accounts"][1]["page"] == "Pg" and saved["name"] == "brand-a"
     assert (cfg.with_name("campaign.json.bak")).exists()
     before = cfg.read_text()
     for bad in (
@@ -163,10 +163,10 @@ def test_save_campaign_validation_and_backup(ui):
 
 def test_new_campaign(ui):
     app, kit = ui
-    assert call(app, "POST", "/api/campaign/new", {"name": "pump-it"})[0] == 200
-    assert call(app, "POST", "/api/campaign/new", {"name": "pump-it"})[0] == 400
+    assert call(app, "POST", "/api/campaign/new", {"name": "brand-b"})[0] == 200
+    assert call(app, "POST", "/api/campaign/new", {"name": "brand-b"})[0] == 400
     assert call(app, "POST", "/api/campaign/new", {"name": "../x"})[0] == 400
-    assert (kit / "Campaigns" / "pump-it" / "campaign.json").exists()
+    assert (kit / "Campaigns" / "brand-b" / "campaign.json").exists()
 
 
 def test_check_and_login_use_cli_without_stdin(ui, monkeypatch):
@@ -209,7 +209,7 @@ def test_watcher_start_stop(ui):
 
 def test_post_to_all_one_click_skips_logged_out(ui, monkeypatch):
     app, kit = ui
-    folder = kit / "Campaigns" / "cantina"
+    folder = kit / "Campaigns" / "brand-a"
     (folder / "staging").mkdir()
     (folder / "staging" / "a.mp4").write_bytes(b"x")
     app.set_status("facebook_page:meta1", False, "Not logged in")
@@ -225,7 +225,7 @@ def test_post_to_all_one_click_skips_logged_out(ui, monkeypatch):
 
     monkeypatch.setattr(runner, "get_adapter", lambda p: Fake())
     # no accounts list, no extra confirm modal: just the one click's request
-    s, r = call(app, "POST", "/api/post", {"campaign": "cantina", "file": "a.mp4", "caption": "Hi #x", "confirmed": True})
+    s, r = call(app, "POST", "/api/post", {"campaign": "brand-a", "file": "a.mp4", "caption": "Hi #x", "confirmed": True})
     assert s == 200 and r["skipped"] == ["facebook_page:meta1"]
     job = wait_job(app)
     assert job["state"] == "done" and "facebook_page" not in ran and len(ran) == 3
@@ -235,13 +235,13 @@ def test_post_to_all_one_click_skips_logged_out(ui, monkeypatch):
 
 def test_everything_logged_out_is_refused(ui):
     app, kit = ui
-    (kit / "Campaigns" / "cantina" / "staging").mkdir()
-    (kit / "Campaigns" / "cantina" / "staging" / "a.mp4").write_bytes(b"x")
+    (kit / "Campaigns" / "brand-a" / "staging").mkdir()
+    (kit / "Campaigns" / "brand-a" / "staging" / "a.mp4").write_bytes(b"x")
     for k in ("tiktok:tt1", "instagram:ig1", "facebook_page:meta1", "youtube:yt1"):
         app.set_status(k, False)
-    s, r = call(app, "POST", "/api/post", {"campaign": "cantina", "file": "a.mp4", "caption": "x", "confirmed": True})
+    s, r = call(app, "POST", "/api/post", {"campaign": "brand-a", "file": "a.mp4", "caption": "x", "confirmed": True})
     assert s == 400 and "logged in" in r["error"]
-    dry = {"campaign": "cantina", "file": "a.mp4", "caption": "x", "dry_run": True, "confirmed": True}
+    dry = {"campaign": "brand-a", "file": "a.mp4", "caption": "x", "dry_run": True, "confirmed": True}
     assert call(app, "POST", "/api/post", dry)[0] == 200
     wait_job(app)
 

@@ -38,8 +38,8 @@ def test_stable_tracker(tmp_path):
 
 
 def test_watch_dry_run_end_to_end(kit, capsys):
-    folder = make_campaign(kit, "cantina")
-    make_campaign(kit, "pump-it")
+    folder = make_campaign(kit, "brand-a")
+    make_campaign(kit, "brand-b")
     v = dummy_mp4(folder / "take1.mp4")
     (folder / "notes.txt").write_text("not a video")
     # settle 0: first pass records the size, the next pass sees it unchanged and posts (dry run)
@@ -54,7 +54,7 @@ def test_watch_dry_run_end_to_end(kit, capsys):
     with pytest.raises(KeyboardInterrupt):
         watch(kit / "Campaigns", dry_run=True, interval_s=0, settle_s=0, sleep=fake_sleep)
     out = capsys.readouterr().out
-    assert out.count("New video ready: cantina/take1.mp4") == 1  # handled once, not repeated
+    assert out.count("New video ready: brand-a/take1.mp4") == 1  # handled once, not repeated
     assert "[DRY RUN] Nothing will be posted" in out
     assert v.exists()  # dry run never moves
     log = (kit / "logs" / "posts.log").read_text()
@@ -72,7 +72,7 @@ class FakeAdapter:
 
 
 def test_real_path_moves_and_logs(kit, monkeypatch):
-    folder = make_campaign(kit, "cantina", delay_minutes=[1, 2])
+    folder = make_campaign(kit, "brand-a", delay_minutes=[1, 2])
     c = load_campaign(folder)
     outcomes = {"tiktok": "published", "instagram": "processing", "facebook_page": "published", "youtube": "submitted"}
     monkeypatch.setattr(runner, "get_adapter", lambda p: FakeAdapter(p, outcomes[p]))

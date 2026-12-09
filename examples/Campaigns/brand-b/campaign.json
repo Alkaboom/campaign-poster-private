@@ -1,8 +1,8 @@
 {
-  "name": "pump-it",
-  "caption": "Day 1 vs day 30 with Pump It 💪",
+  "name": "brand-b",
+  "caption": "Day 1 vs day 30 with Second Brand 💪",
   "hashtags": [
-    "pumpit",
+    "brandb",
     "fitness",
     "ad"
   ],
@@ -14,28 +14,28 @@
   "accounts": [
     {
       "platform": "tiktok",
-      "profile": "pumpit_tt",
+      "profile": "brandb_tt",
       "enabled": false
     },
     {
       "platform": "tiktok",
-      "profile": "pumpit_tt2",
+      "profile": "brandb_tt2",
       "enabled": false
     },
     {
       "platform": "instagram",
-      "profile": "pumpit_ig",
+      "profile": "brandb_ig",
       "enabled": false
     },
     {
       "platform": "facebook_page",
-      "profile": "yami_meta",
-      "page": "Pump It Daily",
+      "profile": "my_meta",
+      "page": "Second Brand Page",
       "enabled": false
     },
     {
       "platform": "youtube",
-      "profile": "pumpit_yt",
+      "profile": "brandb_yt",
       "enabled": false
     }
   ]

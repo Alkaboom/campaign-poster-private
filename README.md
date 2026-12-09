@@ -10,15 +10,15 @@ once, in a window it opens. It never sees or stores your passwords.
 
 ## Streamlined posting (one command)
 
-1. Put the video and a caption file with the same name side by side, e.g. `~/Desktop/xmas-tree-prank.mp4` + `~/Desktop/xmas-tree-prank.txt`. The .txt is the full caption (text + hashtags) used on TikTok, Instagram and Facebook, and as the YouTube description.
+1. Put the video and a caption file with the same name side by side, e.g. `~/Desktop/my-video.mp4` + `~/Desktop/my-video.txt`. The .txt is the full caption (text + hashtags) used on TikTok, Instagram and Facebook, and as the YouTube description.
 2. The YouTube title comes from `"title"` in `~/Campaigns/<campaign>/campaign.json` (keep `#shorts` in it).
 3. Run:
 
 ```
-bin/campaign-poster post cantina ~/Desktop/xmas-tree-prank.mp4 --yes --only tiktok:kanes_pranks,instagram:kanes_pranks,youtube:kanes_prank
+bin/campaign-poster post brand-a ~/Desktop/my-video.mp4 --yes --only tiktok:my_account,instagram:my_account,youtube:my_channel
 ```
 
-`--yes` skips the confirm box; drop `--only` to post to every account in the campaign (Facebook needs `campaign-poster login facebook_page:kanes_pranks_fb` once first). Add `--dry-run` to preview. If a platform fails, check that account before retrying it alone with `--only`, so nothing is posted twice. After any engine reinstall run `python3 setup/patch_engine.py engine/social-auto-upload` (see FIXES_2026-12-09.md).
+`--yes` skips the confirm box; drop `--only` to post to every account in the campaign (Facebook needs `campaign-poster login facebook_page:my_facebook` once first). Add `--dry-run` to preview. If a platform fails, check that account before retrying it alone with `--only`, so nothing is posted twice. After any engine reinstall run `python3 setup/patch_engine.py engine/social-auto-upload` (see FIXES_2026-12-09.md).
 
 ## The dashboard (easiest way to use it)
 
@@ -48,25 +48,25 @@ bash setup/mac-setup.sh
 
 This installs what it needs (with Homebrew), downloads the uploader engine
 (social-auto-upload) and a browser, and creates two example campaigns:
-`~/Campaigns/cantina` and `~/Campaigns/pump-it`.
+`~/Campaigns/brand-a` and `~/Campaigns/brand-b`.
 
 ## 2. Tell each campaign which accounts to use
 
-Open `~/Campaigns/cantina/campaign.json` in TextEdit:
+Open `~/Campaigns/brand-a/campaign.json` in TextEdit:
 
 ```json
 {
-  "name": "cantina",
+  "name": "brand-a",
   "caption": "POV: you finally found the app that does it for you 👀\nLink in bio.",
-  "hashtags": ["cantina", "ad", "ugc"],
-  "title": "Cantina in 30 seconds",
+  "hashtags": ["branda", "ad", "promo"],
+  "title": "My brand in 30 seconds",
   "delay_minutes": [2, 5],
   "headless": false,
   "accounts": [
-    {"platform": "tiktok", "profile": "cantina_tt"},
-    {"platform": "instagram", "profile": "cantina_ig"},
-    {"platform": "facebook_page", "profile": "yami_meta", "page": "Cantina Clips"},
-    {"platform": "youtube", "profile": "cantina_yt", "visibility": "public"}
+    {"platform": "tiktok", "profile": "branda_tt"},
+    {"platform": "instagram", "profile": "branda_ig"},
+    {"platform": "facebook_page", "profile": "my_meta", "page": "My Brand Page"},
+    {"platform": "youtube", "profile": "branda_yt", "visibility": "public"}
   ]
 }
 ```
@@ -74,7 +74,7 @@ Open `~/Campaigns/cantina/campaign.json` in TextEdit:
 - `profile` is just a nickname you pick for that login (no spaces). Each nickname is one saved login.
 - Platforms: `tiktok`, `instagram`, `facebook_page`, `facebook` (your personal profile), `youtube`.
 - Facebook: use `facebook_page` for a Page and put the Page's exact name in `page` (the uploader picks the Page by name; `page_id` is optional and only for your reference).
-  One Facebook login (e.g. `yami_meta`) can post to several Pages, so you can reuse it in every campaign.
+  One Facebook login (e.g. `my_meta`) can post to several Pages, so you can reuse it in every campaign.
   `facebook` posts to your personal profile instead.
 - Several accounts on one platform? Just add more lines, e.g. two `tiktok` lines with different profiles.
 - `"enabled": false` on a line switches that account off without deleting it.
@@ -90,10 +90,10 @@ TikTok and Instagram need a caption, so don't leave it empty.
 ## 3. Log in to each account (once per account)
 
 ```
-~/Projects/campaign-poster/bin/campaign-poster login tiktok:cantina_tt
-~/Projects/campaign-poster/bin/campaign-poster login instagram:cantina_ig
-~/Projects/campaign-poster/bin/campaign-poster login facebook_page:yami_meta
-~/Projects/campaign-poster/bin/campaign-poster login youtube:cantina_yt
+~/Projects/campaign-poster/bin/campaign-poster login tiktok:branda_tt
+~/Projects/campaign-poster/bin/campaign-poster login instagram:branda_ig
+~/Projects/campaign-poster/bin/campaign-poster login facebook_page:my_meta
+~/Projects/campaign-poster/bin/campaign-poster login youtube:branda_yt
 ```
 
 A browser window opens. Log in yourself, including any code or puzzle.
@@ -113,7 +113,7 @@ Check all logins at any time:
 ```
 
 Leave that Terminal window open. Now drop a finished video (.mp4, .mov or .m4v) into
-`~/Campaigns/cantina/`. It waits until the file has stopped changing, shows a dialog with the
+`~/Campaigns/brand-a/`. It waits until the file has stopped changing, shows a dialog with the
 accounts and caption, and posts only if you click **Post**. Afterwards the video moves to:
 
 - `posted/`: every account worked
@@ -127,11 +127,11 @@ Failure screenshots (TikTok) go in `logs/screenshots/`. Full uploader logs are i
 
 | What | Command |
 |---|---|
-| Try it without posting | `bin/campaign-poster watch --dry-run` or `bin/campaign-poster post cantina take3.mp4 --dry-run` |
-| Post one video now (asks first) | `bin/campaign-poster post cantina ~/Desktop/take3.mp4` |
-| Retry only the accounts that failed | `bin/campaign-poster post cantina failed/2026..._take3.mp4 --only instagram:cantina_ig` |
+| Try it without posting | `bin/campaign-poster watch --dry-run` or `bin/campaign-poster post brand-a take3.mp4 --dry-run` |
+| Post one video now (asks first) | `bin/campaign-poster post brand-a ~/Desktop/take3.mp4` |
+| Retry only the accounts that failed | `bin/campaign-poster post brand-a failed/2026..._take3.mp4 --only instagram:branda_ig` |
 | See campaigns and accounts | `bin/campaign-poster list` |
-| Start automatically at login | see `setup/com.yami.campaign-poster.plist.example` |
+| Start automatically at login | see `setup/com.example.campaign-poster.plist.example` |
 
 ## Good to know (risks)
 
@@ -185,6 +185,6 @@ Planned: a small local HTTP endpoint (`POST /api/post`) so bots without shell ac
 ## Status (Dec 2026)
 
 - Working: TikTok, Instagram and YouTube Shorts (posted live on 9 Dec 2026), several campaigns, several accounts per campaign, one-click "Post to all", one retry on failure, skipping accounts that need a login.
-- Not working: Facebook Page (never logged in, so it's disabled in the cantina campaign).
+- Not working: Facebook Page (never logged in, so it's disabled in the original campaign).
 - Untested: many accounts on one platform at once (e.g. 10 Instagram accounts). The code supports it, but posting the same video from many accounts on one IP risks duplicate-content or spam flags.
 - Weak spot: it's browser automation built on [social-auto-upload](https://github.com/dreammis/social-auto-upload), so a site layout change can break an uploader until it's patched. The long-term fix is the official APIs (YouTube Data API, Instagram Graph API, TikTok Content Posting API after its app review).

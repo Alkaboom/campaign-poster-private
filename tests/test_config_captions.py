@@ -8,7 +8,7 @@ from tests.conftest import make_campaign
 
 
 def test_load_campaign(kit):
-    c = load_campaign(make_campaign(kit, "cantina"))
+    c = load_campaign(make_campaign(kit, "brand-a"))
     assert [a.key for a in c.accounts] == ["tiktok:tt1", "instagram:ig1", "facebook_page:meta1", "youtube:yt1"]
     assert c.hashtags == ["one", "two"]
     assert c.headless is False
@@ -72,12 +72,12 @@ def test_check_skips_disabled_accounts(kit, monkeypatch, capsys):
 
 
 def test_page_id_is_kept(kit):
-    folder = make_campaign(kit, "fb", accounts=[{"platform": "facebook_page", "profile": "m", "page": "P", "page_id": 61591538717706}])
-    assert load_campaign(folder).accounts[0].page_id == "61591538717706"
+    folder = make_campaign(kit, "fb", accounts=[{"platform": "facebook_page", "profile": "m", "page": "P", "page_id": 1234567890}])
+    assert load_campaign(folder).accounts[0].page_id == "1234567890"
 
 
 def test_missing_tags_detects_swallowed_hashtag():
     from campaign_poster.platforms.tiktok import missing_tags
-    assert missing_tags("Dad prank #shorts #cantina", ["shorts", "cantina"]) == []
-    assert missing_tags("Dad prank #shorts ", ["shorts", "cantina"]) == ["cantina"]
-    assert missing_tags("x #Cantina_extra", ["cantina"]) == ["cantina"]  # a longer tag is not the tag
+    assert missing_tags("Dad prank #shorts #branda", ["shorts", "branda"]) == []
+    assert missing_tags("Dad prank #shorts ", ["shorts", "branda"]) == ["branda"]
+    assert missing_tags("x #Branda_extra", ["branda"]) == ["branda"]  # a longer tag is not the tag
