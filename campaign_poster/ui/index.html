@@ -33,6 +33,7 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase}a{co
 .bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}.bar>i{display:block;height:100%;background:var(--acc);width:0}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222a36;border:1px solid var(--line);padding:10px 16px;border-radius:10px;display:none;z-index:30;max-width:90vw}
 .job{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:16px;background:var(--card)}
+.badtxt{color:var(--bad)}button.loginneed{background:#3a1a1a;font-weight:600}
 .banner{background:#2a2312;border:1px solid #5a4a1f;color:var(--warn);border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:14px}
 </style></head><body>
 <header>
@@ -46,7 +47,7 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase}a{co
   </div>
 </header>
 <main>
-  <div class="banner">Posting uses real browser windows on this Mac. Nothing is posted until you press the confirm button. YouTube and Facebook checks open a window briefly, so don't re-check them over and over.</div>
+  <div class="banner">Posting uses real browser windows on this Mac. Nothing is posted until you press Post to all (that click is the only approval). YouTube and Facebook checks open a window briefly, so don't re-check them over and over.</div>
   <div id="jobbox"></div>
   <div id="campaigns" class="grid"></div>
   <h2 style="margin-top:28px">Recent posts</h2>
@@ -69,7 +70,7 @@ function statusHtml(a){
   if(a.login&&a.login.running) return '<span class="dot run"></span>login window open on your screen';
   const s=a.status; if(!s) return '<span class="dot"></span><span class="mut">not checked yet</span>';
   if(s.ok===true) return '<span class="dot ok"></span>logged in <span class="mut small">· '+ago(s.checked_at)+'</span>';
-  if(s.ok===false) return '<span class="dot bad"></span>not logged in <span class="mut small">· '+ago(s.checked_at)+'</span>';
+  if(s.ok===false) return '<span class="dot bad"></span><b class="badtxt">Log in needed</b> <span class="mut small">· skipped when posting · '+ago(s.checked_at)+'</span>';
   return '<span class="dot"></span><span class="mut">'+esc(s.note||"unknown")+'</span>';
 }
 function accRow(c,a){const [b,nm]=LBL[a.platform]||["?",a.platform];
@@ -77,7 +78,7 @@ function accRow(c,a){const [b,nm]=LBL[a.platform]||["?",a.platform];
   <div class="sp"><div><b>${esc(a.profile)}</b> <span class="mut small">${nm}${a.page?" · Page: "+esc(a.page):""}${a.enabled?"":" · switched off"}</span></div>
   <div class="small">${statusHtml(a)}${a.status&&a.status.note&&a.status.ok===false&&!/^Not logged in/.test(a.status.note)?' <span class="mut">· '+esc(a.status.note)+'</span>':""}</div></div>
   <button class="small" data-act="check" data-key="${esc(a.key)}" ${a.checking?"disabled":""}>Re-check</button>
-  <button class="small" data-act="login" data-key="${esc(a.key)}" ${a.login&&a.login.running?"disabled":""}>Log in</button></div>`}
+  <button class="small ${a.status&&a.status.ok===false?"danger loginneed":""}" data-act="login" data-key="${esc(a.key)}" ${a.login&&a.login.running?"disabled":""}>Log in</button></div>`}
 function stagedHtml(c,f){const id=c.folder+"/"+f.name;
   if(UI.caption[id]===undefined) UI.caption[id]=f.caption??c.caption;
   const en=c.accounts.filter(a=>a.enabled);
@@ -87,9 +88,10 @@ function stagedHtml(c,f){const id=c.folder+"/"+f.name;
    <button class="small danger" data-act="discard" data-c="${esc(c.folder)}" data-f="${esc(f.name)}">Remove</button></div>
    <label>Caption (hashtags ${c.hashtags.length?esc(c.hashtags.map(h=>"#"+h).join(" ")):"none"} are added automatically unless you type your own #tags here)</label>
    <textarea data-cap="${esc(id)}">${esc(UI.caption[id])}</textarea>
-   <label>Post to</label><div class="chips">${en.map(a=>`<span class="chip ${sel.includes(a.key)?"on":""}" data-act="chip" data-id="${esc(id)}" data-key="${esc(a.key)}">${(LBL[a.platform]||[""])[0]} ${esc(a.profile)}</span>`).join("")||'<span class="mut small">No enabled accounts. Edit the campaign.</span>'}</div>
-   <div class="row" style="margin-top:8px"><label class="row small" style="margin:0"><input type="checkbox" style="width:auto" data-dry="${esc(id)}" ${UI.dry[id]?"checked":""}> Dry run (post nothing, just rehearse)</label><span class="sp"></span>
-   <button class="primary" data-act="post" data-c="${esc(c.folder)}" data-f="${esc(f.name)}" ${sel.length&&!(S.job&&S.job.state==="running")?"":"disabled"}>${UI.dry[id]?"Dry run":"Post"} to ${sel.length} account${sel.length==1?"":"s"}…</button></div></div>`}
+   ${(()=>{const ready=en.filter(a=>!(a.status&&a.status.ok===false)); const out=en.length-ready.length; const busy=S.job&&S.job.state==="running";
+     return `<div class="mut small" style="margin:8px 0">${ready.length?"Posts to: "+ready.map(a=>(LBL[a.platform]||[""])[0]+" "+esc(a.profile)).join(", "):"No logged-in accounts."}${out?` <span class="badtxt">· ${out} skipped (Log in needed)</span>`:""}</div>
+     <div class="row"><button class="small" data-act="dry" data-c="${esc(c.folder)}" data-f="${esc(f.name)}" ${ready.length&&!busy?"":"disabled"}>Dry run</button><span class="sp"></span>
+     <button class="primary" data-act="post" data-c="${esc(c.folder)}" data-f="${esc(f.name)}" ${ready.length&&!busy?"":"disabled"}>Post to all (${ready.length})</button></div></div>`})()}`}
 function campaignHtml(c){
   if(c.error) return `<div class="card"><div class="row"><b>${esc(c.folder)}</b></div><p class="tag bad">Config problem: ${esc(c.error)}</p><p class="mut small">Fix ${esc(c.path)}/campaign.json</p></div>`;
   const n=c.accounts.filter(a=>a.enabled).length;
@@ -103,8 +105,10 @@ function jobHtml(j){ if(!j) return "";
   const rows=Object.entries(j.accounts).map(([k,a])=>{let t=a.state,cls="";
     if(a.state==="waiting"){const s=Math.max(0,Math.round((a.until-Date.now()/1000)/60*10)/10);t="waiting ~"+s+" min before this account";}
     else if(a.state==="posting"){t="posting now… (watch the browser window)";cls="warn"}
+    else if(a.state==="retrying"){t="retrying once…";cls="warn"}
+    else if(a.state==="needs_login"){t="log in needed (skipped)";cls="bad"}
     else if(["published","processing","submitted","scheduled","dry-run"].includes(a.state)) cls="ok";
-    else if(a.state==="failed"||a.state==="unknown") cls="bad";
+    else if(a.state==="failed"||a.state==="unknown"||a.state==="needs_login") cls="bad";
     return `<tr><td>${esc(k)}</td><td><span class="tag ${cls}">${esc(t)}</span> ${a.url?`<a href="${esc(a.url)}" target="_blank" rel="noopener">link</a>`:""}<div class="mut small">${esc(a.detail||"")}</div></td></tr>`}).join("");
   const run=j.state==="running";
   return `<div class="job"><div class="row"><b>${j.dry_run?"Dry run":"Posting"}: ${esc(j.file)}</b><span class="mut small">${esc(j.campaign)} · ${run?"running":j.state}</span><span class="sp"></span>${run?'<button class="small danger" data-act="cancel">Stop after this account</button>':'<button class="small" data-act="dismissjob">Dismiss</button>'}</div>
@@ -147,20 +151,15 @@ document.addEventListener("click",async e=>{
   else if(d.act==="check"){await api("/api/check",{key:d.key}); toast("Checking "+d.key+"… a browser window may flash open"); refresh(true)}
   else if(d.act==="login"){await api("/api/login",{key:d.key}); toast("A login window is opening on your screen. Log in there yourself."); refresh(true)}
   else if(d.act==="discard"){ if(confirm("Remove "+d.f+" from staging?")){await api("/api/discard",{campaign:d.c,file:d.f}); refresh(true)}}
-  else if(d.act==="post"){confirmPost(d.c,d.f)}
+  else if(d.act==="post"||d.act==="dry"){await postNow(d.c,d.f,d.act==="dry")}
   else if(d.act==="cancel"){await api("/api/cancel",{}); toast("Will stop after the current account")}
   else if(d.act==="dismissjob"){dismissedJob=S.job.id; render(true)}
   else if(d.act==="edit"){editCampaign(d.c)}
   else if(d.act==="close"){closeModal()}
   }catch(err){toast(err.message,true)}});
-function confirmPost(c,f){const camp=S.campaigns.find(x=>x.folder===c); const id=c+"/"+f; const keys=UI.accsel[id]; const dry=!!UI.dry[id];
-  const accs=camp.accounts.filter(a=>keys.includes(a.key));
-  modal(`<h1 style="font-size:18px">${dry?"Dry run (nothing will be posted)":"Post this video for real?"}</h1>
-  <p><b>${esc(f)}</b> → <b>${esc(camp.name)}</b></p><table>${accs.map(a=>`<tr><td><span class="badge ${LBL[a.platform][0]}">${LBL[a.platform][0]}</span></td><td>${esc(a.profile)}${a.page?" · Page: "+esc(a.page):""}</td></tr>`).join("")}</table>
-  <label>Caption</label><div class="card" style="white-space:pre-wrap;margin-top:4px">${esc(UI.caption[id]||"(campaign default)")}</div>
-  <p class="mut small">${dry?"":`Accounts are posted one at a time with ${camp.delay_minutes[0]}–${camp.delay_minutes[1]} min between them. Browser windows will open on this Mac. `}</p>
-  <div class="row" style="margin-top:12px"><span class="sp"></span><button data-act="close">Cancel</button><button class="primary" id="go">${dry?"Run dry run":"Yes, post to "+accs.length+" account"+(accs.length==1?"":"s")}</button></div>`);
-  $("#go").onclick=async()=>{try{await api("/api/post",{campaign:c,file:f,caption:UI.caption[id]||"",accounts:keys,dry_run:dry,confirmed:true});dismissedJob=null;closeModal();toast(dry?"Dry run started":"Posting started");refresh(true)}catch(err){toast(err.message,true)}}}
+async function postNow(c,f,dry){const id=c+"/"+f; // the click IS the approval: no second confirm
+  await api("/api/post",{campaign:c,file:f,caption:UI.caption[id]||"",dry_run:dry,confirmed:true});
+  dismissedJob=null; toast(dry?"Dry run started":"Posting started: browser windows will open on this Mac"); refresh(true)}
 $("#wbtn").onclick=async()=>{try{await api("/api/watcher",{action:S.watcher.running?"stop":"start",dry_run:$("#wdry").checked}); refresh(true)}catch(err){toast(err.message,true)}};
 $("#recheckAll").onclick=()=>{const keys=[...new Set(S.campaigns.flatMap(c=>(c.accounts||[]).filter(a=>a.enabled).map(a=>a.key)))];
   modal(`<h1 style="font-size:18px">Re-check ${keys.length} logins?</h1><p class="mut">YouTube and Facebook open a Chrome window for a few seconds each. Do this once, not repeatedly.</p><div class="row"><span class="sp"></span><button data-act="close">Cancel</button><button class="primary" id="go">Re-check</button></div>`);

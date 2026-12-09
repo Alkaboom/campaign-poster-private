@@ -8,6 +8,18 @@ It works by driving a real browser window, as if you were clicking yourself.
 No API keys, no developer apps, no paid plans. You log in to each account yourself,
 once, in a window it opens. It never sees or stores your passwords.
 
+## Streamlined posting (one command)
+
+1. Put the video and a caption file with the same name side by side, e.g. `~/Desktop/xmas-tree-prank.mp4` + `~/Desktop/xmas-tree-prank.txt`. The .txt is the full caption (text + hashtags) used on TikTok, Instagram and Facebook, and as the YouTube description.
+2. The YouTube title comes from `"title"` in `~/Campaigns/<campaign>/campaign.json` (keep `#shorts` in it).
+3. Run:
+
+```
+bin/campaign-poster post cantina ~/Desktop/xmas-tree-prank.mp4 --yes --only tiktok:kanes_pranks,instagram:kanes_pranks,youtube:kanes_prank
+```
+
+`--yes` skips the confirm box; drop `--only` to post to every account in the campaign (Facebook needs `campaign-poster login facebook_page:kanes_pranks_fb` once first). Add `--dry-run` to preview. If a platform fails, check that account before retrying it alone with `--only`, so nothing is posted twice. After any engine reinstall run `python3 setup/patch_engine.py engine/social-auto-upload` (see FIXES_2026-12-09.md).
+
 ## The dashboard (easiest way to use it)
 
 ```

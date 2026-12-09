@@ -247,18 +247,28 @@ class App:
         return {"ok": True}
 
     def start_post(self, body: dict) -> dict:
+        """Post one staged video. The click on "Post to all" is the one approval (it sends confirmed: true).
+
+        Default is every enabled account that isn't known to be logged out; those are reported as
+        needs_login and skipped without failing the run. A dry run touches nothing.
+        """
         if body.get("confirmed") is not True:
-            raise ApiError("Posting needs an explicit confirmation click", 400)
+            raise ApiError("Posting needs an explicit click on the Post button", 400)
         folder, video = self.staged_video(body.get("campaign", ""), body.get("file", ""))
         campaign = load_campaign(folder)
         dry = bool(body.get("dry_run"))
-        wanted = body.get("accounts") or [a.key for a in campaign.accounts if a.enabled]
         enabled = {a.key for a in campaign.accounts if a.enabled}
+        wanted = body.get("accounts") or [a.key for a in campaign.accounts if a.enabled]
         if not wanted or any(k not in enabled for k in wanted):
             raise ApiError("Pick at least one enabled account")
         caption = (body.get("caption") or "").strip()
         if not dry and not caption and not campaign.caption:
             raise ApiError("TikTok and Instagram need a caption")
+        status = self.load_status()
+        skip = {} if dry else {k: f"not logged in: click Log in for {k} in the dashboard, then post again"
+                               for k in wanted if (status.get(k) or {}).get("ok") is False}
+        if not dry and len(skip) == len(wanted):
+            raise ApiError("None of these accounts are logged in. Click Log in on them first.")
         with self.lock:
             if self.job and self.job["state"] == "running":
                 raise ApiError("Another post is already running", 409)
@@ -269,13 +279,14 @@ class App:
             job = {
                 "id": secrets.token_hex(4), "campaign": folder.name, "file": video.name, "dry_run": dry,
                 "state": "running", "started": time.time(), "finished": None,
-                "accounts": {k: {"state": "queued", "url": None, "detail": ""} for k in ordered},
+                "accounts": {k: {"state": "needs_login" if k in skip else "queued", "url": None,
+                                 "detail": skip.get(k, "")} for k in ordered},
             }
             self.job = job
-        threading.Thread(target=self._post_worker, args=(job, campaign, video, set(ordered), dry), daemon=True).start()
-        return {"started": True, "id": job["id"]}
+        threading.Thread(target=self._post_worker, args=(job, campaign, video, set(ordered), dry, skip), daemon=True).start()
+        return {"started": True, "id": job["id"], "skipped": sorted(skip)}
 
-    def _post_worker(self, job: dict, campaign, video: Path, only: set[str], dry: bool) -> None:
+    def _post_worker(self, job: dict, campaign, video: Path, only: set[str], dry: bool, skip: dict | None = None) -> None:
         def progress(key: str, phase: str, info: dict) -> None:
             with self.lock:
                 acc = job["accounts"][key]
@@ -283,13 +294,15 @@ class App:
                     acc.update(state="waiting", until=time.time() + info["seconds"])
                 elif phase == "posting":
                     acc.update(state="posting", until=None)
+                elif phase == "retrying":
+                    acc.update(state="retrying", detail="first try failed; trying once more: " + str(info.get("detail", ""))[:200])
                 else:
                     acc.update(state=info["status"], url=info.get("url"), detail=info.get("detail", ""))
 
         try:
             results = runner.post_video(campaign, video, dry_run=dry, assume_yes=True, only=only, move=not dry,
                                         sleep=lambda s: self.cancel.wait(s), on_progress=progress,
-                                        should_stop=self.cancel.is_set)
+                                        should_stop=self.cancel.is_set, skip=skip)
             state = "cancelled" if self.cancel.is_set() and len(results) < len(only) else "done"
         except Exception as exc:  # report, don't crash the server
             state = "error"

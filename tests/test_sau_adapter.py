@@ -45,3 +45,17 @@ def test_parse_failures(tmp_path):
     r.write_text(json.dumps({"status": "submission_unknown"}))
     res = parse_sau_output(0, "", r)
     assert res.status == "unknown" and not res.ok
+
+
+def test_login_and_submitted_failures_are_classified():
+    msg = "RuntimeError: YouTube cookie is missing or expired: x. Run `sau youtube login --account a`"
+    assert parse_sau_output(1, msg, None).status == "needs_login"
+    assert parse_sau_output(1, "fine\n发布完成（public）\nTraceback", None).status == "unknown"
+    assert parse_sau_output(1, "random crash", None).status == "failed"
+
+
+def test_youtube_is_never_headless_and_gets_studio_link():
+    from campaign_poster.platforms import sau
+    assert build_upload_cmd(job("youtube", headless=True), Path("/r.json"))[-1] == "--headed"
+    assert build_upload_cmd(job("instagram", headless=True), Path("/r.json"))[-1] == "--headless"
+    assert sau.YOUTUBE_STUDIO_URL.startswith("https://studio.youtube.com")

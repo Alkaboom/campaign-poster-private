@@ -74,3 +74,10 @@ def test_check_skips_disabled_accounts(kit, monkeypatch, capsys):
 def test_page_id_is_kept(kit):
     folder = make_campaign(kit, "fb", accounts=[{"platform": "facebook_page", "profile": "m", "page": "P", "page_id": 61591538717706}])
     assert load_campaign(folder).accounts[0].page_id == "61591538717706"
+
+
+def test_missing_tags_detects_swallowed_hashtag():
+    from campaign_poster.platforms.tiktok import missing_tags
+    assert missing_tags("Dad prank #shorts #cantina", ["shorts", "cantina"]) == []
+    assert missing_tags("Dad prank #shorts ", ["shorts", "cantina"]) == ["cantina"]
+    assert missing_tags("x #Cantina_extra", ["cantina"]) == ["cantina"]  # a longer tag is not the tag

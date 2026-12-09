@@ -27,6 +27,12 @@ URL_RE = re.compile(
     r"https://(?:www\.)?(?:instagram\.com/(?:p|reel)/[\w-]+/?|facebook\.com/\S+|youtu\.be/[\w-]+|youtube\.com/(?:watch\?v=|shorts/)[\w-]+)"
 )
 UPLOAD_TIMEOUT_S = int(os.environ.get("CP_UPLOAD_TIMEOUT", "1800"))
+# sau's wording when the saved login is missing/expired (English and Chinese messages).
+LOGIN_MARKERS = ("cookie is missing or expired", "登录态不存在或已失效", "登录态失效", "login --account", "cookie_invalid")
+# sau's log line once YouTube's Publish was clicked: a crash after this may still have posted.
+PUBLISHED_MARKERS = ("发布完成",)
+YOUTUBE_STUDIO_URL = "https://studio.youtube.com/"
+NEVER_HEADLESS = {"youtube"}  # Google treats headless browsers as signed out
 
 
 def find_uv() -> str | None:
@@ -71,7 +77,7 @@ def build_upload_cmd(job: UploadJob, result_file: Path) -> list[str]:
         cmd += ["--page", job.page or ""]
     if job.platform in ("instagram", "facebook_page"):
         cmd += ["--result", str(result_file)]
-    cmd.append("--headless" if job.headless else "--headed")
+    cmd.append("--headless" if job.headless and job.platform not in NEVER_HEADLESS else "--headed")
     return cmd
 
 
@@ -97,6 +103,12 @@ def parse_sau_output(returncode: int, stdout: str, result_file: Path | None) -> 
         url = m.group(0) if m else None
     if returncode != 0:
         tail = " | ".join(ln.strip() for ln in stdout.strip().splitlines()[-3:])
+        if any(m in stdout for m in LOGIN_MARKERS):
+            return UploadResult("needs_login", url, f"not logged in (saved login missing or expired): {tail}"[:500], extra=data)
+        if str(data.get("status")) in ("submission_unknown", "processing") or any(m in stdout for m in PUBLISHED_MARKERS):
+            # it got as far as submitting: it may be live, so don't retry it automatically
+            return UploadResult("unknown", url, f"sau exit {returncode} after submitting: check the account before retrying. {tail}"[:500],
+                                extra=data)
         return UploadResult("failed", url, f"sau exit {returncode}: {tail}"[:500], extra=data)
     status = str(data.get("status") or "submitted")
     if status in ("submission_unknown", "not_submitted"):
@@ -131,6 +143,9 @@ class SauAdapter(Adapter):
         """Where sau keeps this account's saved browser session (cookies, no password)."""
         return paths.ENGINE_DIR / "cookies" / f"{self.sau_name}_{profile}.json"
 
+    def has_session(self, profile: str) -> bool:
+        return self.session_file(profile).exists()
+
     def login(self, profile: str) -> bool:
         cmd = sau_base_cmd() + [self.sau_name, "login", "--account", profile, "--headed"]
         print(f"Opening a browser for {self.platform}:{profile}. Log in yourself in that window.")
@@ -143,8 +158,9 @@ class SauAdapter(Adapter):
         return code == 0 and "invalid" not in out.lower()
 
     def upload(self, job: UploadJob) -> UploadResult:
-        if not self.session_file(job.profile).exists():
-            return UploadResult("failed", None, f"not logged in: run `campaign-poster login {job.platform}:{job.profile}`")
+        if not self.has_session(job.profile):
+            return UploadResult("needs_login", None,
+                                f"not logged in: click Log in (or run `campaign-poster login {job.platform}:{job.profile}`)")
         result_file = paths.LOGS_DIR / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}_{job.platform}_{job.profile}.json"
         result_file.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -152,6 +168,9 @@ class SauAdapter(Adapter):
         except RuntimeError as exc:
             return UploadResult("failed", None, str(exc))
         res = parse_sau_output(code, out, result_file)
+        if job.platform == "youtube" and res.ok and not res.url:
+            res.url = YOUTUBE_STUDIO_URL  # sau never prints the video link: send them to their uploads
+            res.detail = "uploaded; open YouTube Studio > Content for the video link"
         if not res.ok:
             res.detail += f" (full log in {paths.LOGS_DIR / 'runs'})"
         return res

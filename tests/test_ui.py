@@ -4,6 +4,7 @@ import sys
 import threading
 import time
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 
@@ -204,3 +205,49 @@ def test_watcher_start_stop(ui):
     assert call(app, "POST", "/api/watcher", {"action": "stop"})[0] == 200
     assert not call(app, "GET", "/api/state")[1]["watcher"]["running"]
     assert paths.LOGS_DIR  # logs live under the temp kit
+
+
+def test_post_to_all_one_click_skips_logged_out(ui, monkeypatch):
+    app, kit = ui
+    folder = kit / "Campaigns" / "cantina"
+    (folder / "staging").mkdir()
+    (folder / "staging" / "a.mp4").write_bytes(b"x")
+    app.set_status("facebook_page:meta1", False, "Not logged in")
+    ran = []
+
+    class Fake:
+        def has_session(self, profile):
+            return True
+
+        def upload(self, job):
+            ran.append(job.platform)
+            return UploadResult("published", f"https://example/{job.platform}")
+
+    monkeypatch.setattr(runner, "get_adapter", lambda p: Fake())
+    # no accounts list, no extra confirm modal: just the one click's request
+    s, r = call(app, "POST", "/api/post", {"campaign": "cantina", "file": "a.mp4", "caption": "Hi #x", "confirmed": True})
+    assert s == 200 and r["skipped"] == ["facebook_page:meta1"]
+    job = wait_job(app)
+    assert job["state"] == "done" and "facebook_page" not in ran and len(ran) == 3
+    assert job["accounts"]["facebook_page:meta1"]["state"] == "needs_login"
+    assert all(a["state"] == "published" for k, a in job["accounts"].items() if k != "facebook_page:meta1")
+
+
+def test_everything_logged_out_is_refused(ui):
+    app, kit = ui
+    (kit / "Campaigns" / "cantina" / "staging").mkdir()
+    (kit / "Campaigns" / "cantina" / "staging" / "a.mp4").write_bytes(b"x")
+    for k in ("tiktok:tt1", "instagram:ig1", "facebook_page:meta1", "youtube:yt1"):
+        app.set_status(k, False)
+    s, r = call(app, "POST", "/api/post", {"campaign": "cantina", "file": "a.mp4", "caption": "x", "confirmed": True})
+    assert s == 400 and "logged in" in r["error"]
+    dry = {"campaign": "cantina", "file": "a.mp4", "caption": "x", "dry_run": True, "confirmed": True}
+    assert call(app, "POST", "/api/post", dry)[0] == 200
+    wait_job(app)
+
+
+def test_index_has_one_click_buttons_and_no_post_modal():
+    html = (Path(__file__).resolve().parent.parent / "campaign_poster/ui/index.html").read_text()
+    assert "Post to all" in html and 'data-act="dry"' in html and "Log in needed" in html
+    assert 'data-act="post"' in html and "Post this video for real?" not in html and "confirmPost" not in html
+    assert 'd.act==="post"||d.act==="dry"){await postNow' in html
