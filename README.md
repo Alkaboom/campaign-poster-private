@@ -160,3 +160,31 @@ Failure screenshots (TikTok) go in `logs/screenshots/`. Full uploader logs are i
 - `campaign_poster/platforms/sau.py`: Instagram, Facebook and YouTube through
   [social-auto-upload](https://github.com/dreammis/social-auto-upload) (MIT), pinned to a tested commit
 - `setup/mac-setup.sh`: installer; `tests/`: automated tests (`.venv/bin/python -m pytest`)
+
+## Letting an AI bot post for you
+
+Any AI assistant that can run commands on the Mac (Grok Bot, Claude Code, Codex and so on) can post with no dashboard and no clicks. This is the intended way to automate it:
+
+```
+bin/campaign-poster list                                  # campaigns, accounts, login state
+bin/campaign-poster check                                 # which accounts still need a login
+bin/campaign-poster post <campaign> <video.mp4> --dry-run # preview what would be posted
+bin/campaign-poster post <campaign> <video.mp4> --yes     # post to every enabled, logged-in account
+```
+
+Put the caption in a `.txt` file with the same name as the video (`take3.mp4` and `take3.txt`). Otherwise the campaign's default caption is used.
+
+Rules for bots:
+- Only post after the owner has approved that exact video and caption.
+- Never log in for the owner. Logins are done once by a person with `campaign-poster login <platform>:<profile>`, and accounts without a session are skipped (`needs_login`).
+- Read `logs/posts.log` afterwards and report each account's status and link. Never re-post an account marked `unknown`; check it by hand first, so nothing gets posted twice.
+- Never print or commit cookies, browser profiles or tokens.
+
+Planned: a small local HTTP endpoint (`POST /api/post`) so bots without shell access can trigger a post too.
+
+## Status (Dec 2026)
+
+- Working: TikTok, Instagram and YouTube Shorts (posted live on 9 Dec 2026), several campaigns, several accounts per campaign, one-click "Post to all", one retry on failure, skipping accounts that need a login.
+- Not working: Facebook Page (never logged in, so it's disabled in the cantina campaign).
+- Untested: many accounts on one platform at once (e.g. 10 Instagram accounts). The code supports it, but posting the same video from many accounts on one IP risks duplicate-content or spam flags.
+- Weak spot: it's browser automation built on [social-auto-upload](https://github.com/dreammis/social-auto-upload), so a site layout change can break an uploader until it's patched. The long-term fix is the official APIs (YouTube Data API, Instagram Graph API, TikTok Content Posting API after its app review).
