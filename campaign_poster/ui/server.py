@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from campaign_poster import paths, runner
+from campaign_poster import api_auth, paths, runner
 from campaign_poster.config import PLATFORMS, ConfigError, discover_campaigns, load_campaign, normalise_platform, parse_account_key
 
 APP_ID = "campaign-poster-ui"
@@ -116,7 +116,8 @@ class App:
                         "key": a.key, "platform": a.platform, "profile": a.profile, "page": a.page or "",
                         "page_id": a.page_id or "", "visibility": a.visibility, "enabled": a.enabled,
                         "status": status.get(a.key), "checking": a.key in self.checking,
-                        "login": self.login_info(a.key),
+                        "login": self.login_info(a.key), "mode": runner.account_mode(a), "mode_setting": a.mode,
+                        "api_token": api_auth.has_token(a.platform, a.profile),
                     } for a in c.accounts],
                 )
             except ConfigError as exc:
@@ -148,7 +149,8 @@ class App:
             if key in self.checking:
                 return {"started": False, "message": "Already checking"}
             prev = self.load_status().get(key)
-            if (platform in WINDOW_PLATFORMS and prev and not force
+            api_mode = runner.resolve_mode(platform, profile, self.account_mode_setting(key)) == "api"
+            if (platform in WINDOW_PLATFORMS and not api_mode and prev and not force
                     and time.time() - prev.get("checked_at", 0) < CHECK_COOLDOWN_S):
                 raise ApiError(f"Checked {int(time.time() - prev['checked_at'])}s ago. Wait a couple of minutes between "
                                f"{platform} checks (Meta/Google dislike repeated loads).", 429)
@@ -172,6 +174,16 @@ class App:
             with self.lock:
                 self.checking.discard(key)
 
+    def account_mode_setting(self, key: str) -> str:
+        for folder in discover_campaigns(paths.CAMPAIGNS_DIR):
+            try:
+                for a in load_campaign(folder).accounts:
+                    if a.key == key:
+                        return a.mode
+            except ConfigError:
+                continue
+        return "auto"
+
     # ---------- logins ----------
     def login_info(self, key: str) -> dict | None:
         info = self.logins.get(key)
@@ -181,23 +193,30 @@ class App:
         running = proc.poll() is None
         return {"running": running, "started": info["started"], "exit": None if running else proc.returncode}
 
-    def start_login(self, key: str) -> dict:
+    def start_login(self, key: str, api: bool | None = None) -> dict:
+        """Browser login by default; API (OAuth) login when asked or when the account is set to / resolves to API mode."""
         platform, profile = parse_account_key(key)
+        if not api:
+            setting = self.account_mode_setting(key)
+            api = setting == "api" or runner.resolve_mode(platform, profile, setting) == "api"
         with self.lock:
             cur = self.logins.get(key)
             if cur and cur["proc"].poll() is None:
                 return {"started": False, "message": "A login window for this account is already open"}
             paths.LOGS_DIR.mkdir(parents=True, exist_ok=True)
             log = open(paths.LOGS_DIR / f"login-{platform}-{profile}.log", "w", encoding="utf-8")
-            proc = subprocess.Popen(self.cli_cmd("login", key), cwd=paths.KIT_DIR, env=self.env(), stdin=subprocess.DEVNULL,
+            args = ("login", key, "--api") if api else ("login", key)
+            proc = subprocess.Popen(self.cli_cmd(*args), cwd=paths.KIT_DIR, env=self.env(), stdin=subprocess.DEVNULL,
                                     stdout=log, stderr=subprocess.STDOUT)
-            self.logins[key] = {"proc": proc, "started": time.time()}
-        threading.Thread(target=self._login_waiter, args=(key, proc, platform), daemon=True).start()
+            self.logins[key] = {"proc": proc, "started": time.time(), "api": api}
+        threading.Thread(target=self._login_waiter, args=(key, proc, platform, api), daemon=True).start()
         return {"started": True}
 
-    def _login_waiter(self, key: str, proc: subprocess.Popen, platform: str) -> None:
+    def _login_waiter(self, key: str, proc: subprocess.Popen, platform: str, api: bool = False) -> None:
         code = proc.wait()
-        if code == 0 and platform == "tiktok":
+        if code == 0 and api:
+            self.set_status(key, True, "API login saved")
+        elif code == 0 and platform == "tiktok":
             self.set_status(key, True, "Logged in just now")
         elif code == 0:
             self.set_status(key, None, "Login finished. Click Re-check once to confirm.")
@@ -382,6 +401,8 @@ class App:
                 acc["page_id"] = str(raw["page_id"]).strip()
             if raw.get("platform") == "youtube":
                 acc["visibility"] = raw.get("visibility", "public")
+            if raw.get("mode") in ("api", "browser"):
+                acc["mode"] = raw["mode"]
             if raw.get("enabled") is False:
                 acc["enabled"] = False
             accounts.append(acc)
@@ -500,7 +521,7 @@ def make_handler(app: App):
                 return self._send(exc.status, {"error": str(exc)})
             routes = {
                 "/api/check": lambda: self._check(self._json_body()),
-                "/api/login": lambda: app.start_login(self._json_body().get("key", "")),
+                "/api/login": lambda: (lambda b: app.start_login(b.get("key", ""), bool(b.get("api"))))(self._json_body()),
                 "/api/post": lambda: app.start_post(self._json_body()),
                 "/api/cancel": lambda: (app.cancel.set(), {"ok": True})[1],
                 "/api/discard": lambda: app.discard(*(lambda b: (b.get("campaign", ""), b.get("file", "")))(self._json_body())),

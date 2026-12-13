@@ -18,6 +18,9 @@ ALIASES = {
 }
 
 
+MODES = ("auto", "api", "browser")
+
+
 class ConfigError(ValueError):
     pass
 
@@ -38,6 +41,7 @@ class Account:
     page_id: str | None = None  # optional, for reference; the uploader picks the Page by name
     visibility: str = "public"  # YouTube only
     enabled: bool = True
+    mode: str = "auto"  # auto (API if a token is saved, else browser) / api / browser
 
     @property
     def key(self) -> str:
@@ -52,8 +56,9 @@ class Campaign:
     hashtags: list[str] = field(default_factory=list)
     title: str | None = None
     accounts: list[Account] = field(default_factory=list)
-    delay_minutes: tuple[float, float] = (2.0, 5.0)
+    delay_minutes: tuple[float, float] = (2.0, 5.0)  # between browser-mode accounts only; API accounts run in parallel
     headless: bool = False
+    mode: str = "auto"  # default for accounts that don't set their own
 
 
 def parse_account_key(key: str) -> tuple[str, str]:
@@ -76,6 +81,9 @@ def load_campaign(folder: Path) -> Campaign:
     except json.JSONDecodeError as exc:
         raise ConfigError(f"{path} is not valid JSON: {exc}") from exc
 
+    default_mode = data.get("mode", "auto")
+    if default_mode not in MODES:
+        raise ConfigError(f"{path}: mode must be one of {', '.join(MODES)}")
     accounts: list[Account] = []
     for i, raw in enumerate(data.get("accounts", [])):
         if not isinstance(raw, dict) or "platform" not in raw or "profile" not in raw:
@@ -88,7 +96,13 @@ def load_campaign(folder: Path) -> Campaign:
             page_id=str(raw["page_id"]) if raw.get("page_id") else None,
             visibility=raw.get("visibility", "public"),
             enabled=bool(raw.get("enabled", True)),
+            mode=raw.get("mode", default_mode),
         )
+        if acc.mode not in MODES:
+            raise ConfigError(f"{path}: accounts[{i}] mode must be one of {', '.join(MODES)}")
+        if acc.platform == "facebook" and acc.mode == "api":
+            raise ConfigError(f"{path}: accounts[{i}]: Meta's API only supports Facebook Pages, not personal profiles "
+                              "(use facebook_page, or mode browser)")
         if acc.platform == "facebook_page" and not acc.page:
             raise ConfigError(f"{path}: accounts[{i}] is facebook_page and needs a 'page' name")
         if acc.visibility not in ("public", "unlisted", "private"):
@@ -111,6 +125,7 @@ def load_campaign(folder: Path) -> Campaign:
         accounts=accounts,
         delay_minutes=(float(delay[0]), float(delay[1])),
         headless=bool(data.get("headless", False)),
+        mode=default_mode,
     )
 
 

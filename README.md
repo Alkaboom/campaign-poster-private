@@ -20,6 +20,19 @@ bin/campaign-poster post brand-a ~/Desktop/my-video.mp4 --yes --only tiktok:my_a
 
 `--yes` skips the confirm box; drop `--only` to post to every account in the campaign (Facebook needs `campaign-poster login facebook_page:my_facebook` once first). Add `--dry-run` to preview. If a platform fails, check that account before retrying it alone with `--only`, so nothing is posted twice. After any engine reinstall run `python3 setup/patch_engine.py engine/social-auto-upload` (see FIXES_2026-12-09.md).
 
+## Official API mode (fast, parallel, free)
+
+Instead of driving a browser, each account can post through the platform's official API: YouTube Data API,
+Instagram Graph API (Reels), Facebook Pages API and TikTok's Content Posting API (straight to your TikTok inbox,
+then one tap in the app). API accounts all post **at the same time** with no waiting between them, and there are no
+browser windows, popups or layout changes to break. Browser mode stays available as a fallback for every account.
+
+1. Create your free developer apps and a Cloudflare R2 bucket: [docs/API_SETUP.md](docs/API_SETUP.md).
+2. Put the keys in `config/api_credentials.json` (copy `config/api_credentials.example.json`; it's git-ignored).
+3. Log in each account once: `bin/campaign-poster login youtube:brand_yt --api`
+4. Post as usual. Accounts with an API login use the API automatically (mode `auto`); set `"mode": "api"` or
+   `"browser"` per account or per campaign to force one.
+
 ## The dashboard (easiest way to use it)
 
 ```
@@ -157,6 +170,9 @@ Failure screenshots (TikTok) go in `logs/screenshots/`. Full uploader logs are i
 
 - `campaign_poster/`: the watcher, caption logic, confirm dialog and logging
 - `campaign_poster/platforms/tiktok.py`: TikTok Studio uploader (persistent browser profile per account)
+- `campaign_poster/platforms/api_*.py`: official-API uploaders (YouTube, Instagram Reels, Facebook Pages, TikTok inbox/direct)
+- `campaign_poster/media_host.py`: temporary video hosting on Cloudflare R2 / any S3 bucket for Meta (stdlib SigV4, no boto3)
+- `campaign_poster/api_auth.py`: API credentials, per-account OAuth tokens (chmod 600) and loopback logins
 - `campaign_poster/platforms/sau.py`: Instagram, Facebook and YouTube through
   [social-auto-upload](https://github.com/dreammis/social-auto-upload) (MIT), pinned to a tested commit
 - `setup/mac-setup.sh`: installer; `tests/`: automated tests (`.venv/bin/python -m pytest`)
@@ -178,13 +194,15 @@ Rules for bots:
 - Only post after the owner has approved that exact video and caption.
 - Never log in for the owner. Logins are done once by a person with `campaign-poster login <platform>:<profile>`, and accounts without a session are skipped (`needs_login`).
 - Read `logs/posts.log` afterwards and report each account's status and link. Never re-post an account marked `unknown`; check it by hand first, so nothing gets posted twice.
-- Never print or commit cookies, browser profiles or tokens.
+- Never log in for the owner in API mode either (`login --api` is a person's job), and never print or commit cookies, browser profiles, `tokens/` or `config/api_credentials.json`.
 
 Planned: a small local HTTP endpoint (`POST /api/post`) so bots without shell access can trigger a post too.
 
 ## Status (Dec 2026)
 
-- Working: TikTok, Instagram and YouTube Shorts (posted live on 9 Dec 2026), several campaigns, several accounts per campaign, one-click "Post to all", one retry on failure, skipping accounts that need a login.
-- Not working: Facebook Page (never logged in, so it's disabled in the original campaign).
-- Untested: many accounts on one platform at once (e.g. 10 Instagram accounts). The code supports it, but posting the same video from many accounts on one IP risks duplicate-content or spam flags.
-- Weak spot: it's browser automation built on [social-auto-upload](https://github.com/dreammis/social-auto-upload), so a site layout change can break an uploader until it's patched. The long-term fix is the official APIs (YouTube Data API, Instagram Graph API, TikTok Content Posting API after its app review).
+- Working (browser mode): TikTok, Instagram and YouTube Shorts (posted live on 9 Dec 2026), several campaigns, several accounts per campaign, one-click "Post to all", one retry on failure, skipping accounts that need a login.
+- New (API mode): YouTube Shorts, Instagram Reels, Facebook Pages and TikTok inbox uploads through the official APIs, posted in parallel. Fully covered by automated tests against fake API servers; not yet run against the live APIs (needs your developer apps, see [docs/API_SETUP.md](docs/API_SETUP.md)).
+- Not working in browser mode: Facebook Page (never logged in, so it's disabled in the original campaign). API mode supports Pages; personal Facebook profiles have no API.
+- TikTok via the free API lands in your TikTok inbox: you paste the caption and tap Post. Fully automatic TikTok needs an audited app (`"post_mode": "direct"`) or a paid provider plugged into the TikTok slot.
+- Untested: many accounts on one platform at once (e.g. 10 Instagram accounts). The code supports it, but posting the same video from many accounts risks duplicate-content or spam flags; vary the captions.
+- Weak spot of browser mode: a site layout change can break an uploader until it's patched. API mode doesn't have that problem.

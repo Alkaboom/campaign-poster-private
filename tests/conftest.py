@@ -14,6 +14,11 @@ def kit(tmp_path, monkeypatch):
     monkeypatch.setenv("CP_CAMPAIGNS_DIR", str(tmp_path / "Campaigns"))
     monkeypatch.setenv("CP_LOGS_DIR", str(tmp_path / "logs"))
     monkeypatch.setenv("CP_PROFILES_DIR", str(tmp_path / "profiles"))
+    monkeypatch.setenv("CP_TOKENS_DIR", str(tmp_path / "tokens"))
+    monkeypatch.setenv("CP_API_CREDENTIALS", str(tmp_path / "config" / "api_credentials.json"))
+    import os
+    for var in [v for v in os.environ if v.startswith(("CP_YOUTUBE_", "CP_META_", "CP_R2_", "CP_TIKTOK_"))]:
+        monkeypatch.delenv(var)
     import campaign_poster.paths as paths
     importlib.reload(paths)
     for name in ("campaign_poster.logbook", "campaign_poster.platforms.sau", "campaign_poster.platforms.tiktok"):

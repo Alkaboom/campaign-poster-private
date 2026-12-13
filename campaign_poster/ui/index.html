@@ -18,7 +18,7 @@ input,textarea,select{background:#10141a;color:var(--txt);border:1px solid var(-
 textarea{min-height:80px;resize:vertical}label{font-size:12.5px;color:var(--mut);display:block;margin:8px 0 3px}
 .acc{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.acc:first-of-type{border-top:0}
 .acc.off{opacity:.5}.badge{font-size:11px;font-weight:700;border-radius:6px;padding:3px 6px;min-width:34px;text-align:center;color:#06121f}
-.TT{background:#25f4ee}.IG{background:#f58529}.FB{background:#4c8bf5}.YT{background:#ff5555}
+.mode{font-size:10px;font-weight:700;border-radius:5px;padding:2px 5px;margin-left:4px;border:1px solid currentColor}.mode.api{color:#3ddc97}.mode.browser{color:#9aa4b2} .TT{background:#25f4ee}.IG{background:#f58529}.FB{background:#4c8bf5}.YT{background:#ff5555}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--mut)}.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}.dot.run{background:var(--warn);animation:p 1s infinite alternate}
 @keyframes p{to{opacity:.3}}.mut{color:var(--mut)}.small{font-size:12.5px}
 .drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--mut);margin-top:12px;cursor:pointer}
@@ -75,10 +75,10 @@ function statusHtml(a){
 }
 function accRow(c,a){const [b,nm]=LBL[a.platform]||["?",a.platform];
   return `<div class="acc ${a.enabled?"":"off"}"><span class="badge ${b}">${b}</span>
-  <div class="sp"><div><b>${esc(a.profile)}</b> <span class="mut small">${nm}${a.page?" · Page: "+esc(a.page):""}${a.enabled?"":" · switched off"}</span></div>
+  <div class="sp"><div><b>${esc(a.profile)}</b> <span class="mode ${a.mode==="api"?"api":"browser"}" title="${a.mode==="api"?"Posts through the official API (fast, runs in parallel)":"Posts by driving a browser window"}">${a.mode==="api"?"API":"Browser"}</span> <span class="mut small">${nm}${a.page?" · Page: "+esc(a.page):""}${a.enabled?"":" · switched off"}</span></div>
   <div class="small">${statusHtml(a)}${a.status&&a.status.note&&a.status.ok===false&&!/^Not logged in/.test(a.status.note)?' <span class="mut">· '+esc(a.status.note)+'</span>':""}</div></div>
   <button class="small" data-act="check" data-key="${esc(a.key)}" ${a.checking?"disabled":""}>Re-check</button>
-  <button class="small ${a.status&&a.status.ok===false?"danger loginneed":""}" data-act="login" data-key="${esc(a.key)}" ${a.login&&a.login.running?"disabled":""}>Log in</button></div>`}
+  <button class="small ${a.status&&a.status.ok===false?"danger loginneed":""}" data-act="login" data-key="${esc(a.key)}" data-api="${a.mode==="api"||a.mode_setting==="api"?"1":""}" ${a.login&&a.login.running?"disabled":""}>Log in</button></div>`}
 function stagedHtml(c,f){const id=c.folder+"/"+f.name;
   if(UI.caption[id]===undefined) UI.caption[id]=f.caption??c.caption;
   const en=c.accounts.filter(a=>a.enabled);
@@ -149,7 +149,7 @@ document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-act]"); if(!b) return; const d=b.dataset; try{
   if(d.act==="chip"){const s=UI.accsel[d.id]; const i=s.indexOf(d.key); i<0?s.push(d.key):s.splice(i,1); render(true)}
   else if(d.act==="check"){await api("/api/check",{key:d.key}); toast("Checking "+d.key+"… a browser window may flash open"); refresh(true)}
-  else if(d.act==="login"){await api("/api/login",{key:d.key}); toast("A login window is opening on your screen. Log in there yourself."); refresh(true)}
+  else if(d.act==="login"){await api("/api/login",{key:d.key,api:d.api==="1"}); toast("A login window is opening on your screen. Log in there yourself."); refresh(true)}
   else if(d.act==="discard"){ if(confirm("Remove "+d.f+" from staging?")){await api("/api/discard",{campaign:d.c,file:d.f}); refresh(true)}}
   else if(d.act==="post"||d.act==="dry"){await postNow(d.c,d.f,d.act==="dry")}
   else if(d.act==="cancel"){await api("/api/cancel",{}); toast("Will stop after the current account")}
@@ -169,20 +169,20 @@ $("#newc").onclick=()=>{modal(`<h1 style="font-size:18px">New campaign</h1><labe
 function accEdit(a){return `<tr class="ae"><td><select class="p">${S.platforms.map(p=>`<option value="${p}" ${p===a.platform?"selected":""}>${(LBL[p]||[0,p])[1]}</option>`).join("")}</select></td>
   <td><input class="n" value="${esc(a.profile)}" placeholder="profile nickname"></td><td><input class="pg" value="${esc(a.page||"")}" placeholder="FB Page name"></td><td><input class="pi" value="${esc(a.page_id||"")}" placeholder="Page id (optional)"></td>
   <td><select class="v">${["public","unlisted","private"].map(v=>`<option ${v===a.visibility?"selected":""}>${v}</option>`).join("")}</select></td>
-  <td><input type="checkbox" class="en" style="width:auto" ${a.enabled!==false?"checked":""}></td><td><button class="small danger" onclick="this.closest('tr').remove()">✕</button></td></tr>`}
+  <td><select class="m">${["auto","api","browser"].map(v=>`<option ${v===(a.mode_setting||"auto")?"selected":""}>${v}</option>`).join("")}</select></td><td><input type="checkbox" class="en" style="width:auto" ${a.enabled!==false?"checked":""}></td><td><button class="small danger" onclick="this.closest('tr').remove()">✕</button></td></tr>`}
 function editCampaign(folder){const c=S.campaigns.find(x=>x.folder===folder); if(!c||c.error){toast("Reload and try again",true);return}
   modal(`<h1 style="font-size:18px">Edit ${esc(c.name)}</h1>
   <label>Default caption</label><textarea id="ec">${esc(c.caption)}</textarea>
   <div class="row"><div class="sp"><label>Hashtags (space or comma separated)</label><input id="eh" value="${esc(c.hashtags.join(" "))}"></div><div class="sp"><label>YouTube title (optional)</label><input id="et" value="${esc(c.title)}"></div></div>
   <div class="row"><div><label>Wait between accounts, min (minutes)</label><input id="d0" type="number" step="0.5" value="${c.delay_minutes[0]}"></div><div><label>max (minutes)</label><input id="d1" type="number" step="0.5" value="${c.delay_minutes[1]}"></div>
   <label class="row small" style="margin-top:22px"><input id="eheadless" type="checkbox" style="width:auto" ${c.headless?"checked":""}> hide browser windows (not recommended)</label></div>
-  <label>Accounts</label><table id="at"><tr><th>Platform</th><th>Profile</th><th>FB Page</th><th>Page id</th><th>YT visibility</th><th>On</th><th></th></tr>${c.accounts.map(accEdit).join("")}</table>
+  <label>Accounts</label><table id="at"><tr><th>Platform</th><th>Profile</th><th>FB Page</th><th>Page id</th><th>YT visibility</th><th>Mode</th><th>On</th><th></th></tr>${c.accounts.map(accEdit).join("")}</table>
   <button class="small" id="addacc" style="margin-top:8px">+ Add account</button>
-  <p class="mut small">“Profile” is just a nickname for a saved login (no spaces). Facebook Page needs the exact Page name. New accounts show “not checked” until you log in.</p>
+  <p class="mut small">“Profile” is just a nickname for a saved login (no spaces). Facebook Page needs the exact Page name. New accounts show “not checked” until you log in. Mode: auto uses the official API once an API login is saved for that account, otherwise the browser.</p>
   <div id="err" class="tag bad" style="display:none;margin-top:8px"></div>
   <div class="row" style="margin-top:12px"><span class="sp"></span><button data-act="close">Cancel</button><button class="primary" id="save">Save</button></div>`);
   $("#addacc").onclick=()=>$("#at").insertAdjacentHTML("beforeend",accEdit({platform:"tiktok",profile:"",enabled:true,visibility:"public"}));
-  $("#save").onclick=async()=>{const accounts=[...document.querySelectorAll("#at .ae")].map(r=>({platform:r.querySelector(".p").value,profile:r.querySelector(".n").value.trim(),page:r.querySelector(".pg").value.trim(),page_id:r.querySelector(".pi").value.trim(),visibility:r.querySelector(".v").value,enabled:r.querySelector(".en").checked}));
+  $("#save").onclick=async()=>{const accounts=[...document.querySelectorAll("#at .ae")].map(r=>({platform:r.querySelector(".p").value,profile:r.querySelector(".n").value.trim(),page:r.querySelector(".pg").value.trim(),page_id:r.querySelector(".pi").value.trim(),visibility:r.querySelector(".v").value,mode:r.querySelector(".m").value,enabled:r.querySelector(".en").checked}));
     try{await api("/api/campaign/save",{folder,caption:$("#ec").value,hashtags:$("#eh").value,title:$("#et").value,delay_minutes:[+$("#d0").value,+$("#d1").value],headless:$("#eheadless").checked,accounts});closeModal();toast("Saved");refresh(true)}
     catch(err){const e=$("#err");e.textContent=err.message;e.style.display="inline-block"}}}
 refresh(true); setInterval(()=>refresh(false),3000);
