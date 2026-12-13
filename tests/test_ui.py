@@ -251,3 +251,9 @@ def test_index_has_one_click_buttons_and_no_post_modal():
     assert "Post to all" in html and 'data-act="dry"' in html and "Log in needed" in html
     assert 'data-act="post"' in html and "Post this video for real?" not in html and "confirmPost" not in html
     assert 'd.act==="post"||d.act==="dry"){await postNow' in html
+
+
+def test_campaign_check_all_button_rendered(ui):
+    app, _ = ui
+    s, html = call(app, "GET", "/", token=False)
+    assert s == 200 and 'data-act="check-camp"' in html and ">Check all<"

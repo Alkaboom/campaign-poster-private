@@ -94,8 +94,9 @@ function stagedHtml(c,f){const id=c.folder+"/"+f.name;
      <button class="primary" data-act="post" data-c="${esc(c.folder)}" data-f="${esc(f.name)}" ${ready.length&&!busy?"":"disabled"}>Post to all (${ready.length})</button></div></div>`})()}`}
 function campaignHtml(c){
   if(c.error) return `<div class="card"><div class="row"><b>${esc(c.folder)}</b></div><p class="tag bad">Config problem: ${esc(c.error)}</p><p class="mut small">Fix ${esc(c.path)}/campaign.json</p></div>`;
-  const n=c.accounts.filter(a=>a.enabled).length;
+  const en=c.accounts.filter(a=>a.enabled); const n=en.length; const busy=en.some(a=>a.checking);
   return `<div class="card" data-camp="${esc(c.folder)}"><div class="row"><h1 style="font-size:17px">${esc(c.name)}</h1><span class="mut small">${n} of ${c.accounts.length} accounts on</span><span class="sp"></span>
+   <button class="small" data-act="check-camp" data-c="${esc(c.folder)}" ${!n||busy?"disabled":""}>Check all</button>
    <button class="small" data-act="edit" data-c="${esc(c.folder)}">Edit</button></div>
    <div style="margin-top:6px">${c.accounts.map(a=>accRow(c,a)).join("")}</div>
    <div class="drop" data-drop="${esc(c.folder)}">Drop a video here, or click to choose<br><span class="small">.mp4 / .mov. Saved in ${esc(c.path)}/staging</span><input type="file" accept=".mp4,.mov,.m4v,video/*" hidden></div>
@@ -149,6 +150,7 @@ document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-act]"); if(!b) return; const d=b.dataset; try{
   if(d.act==="chip"){const s=UI.accsel[d.id]; const i=s.indexOf(d.key); i<0?s.push(d.key):s.splice(i,1); render(true)}
   else if(d.act==="check"){await api("/api/check",{key:d.key}); toast("Checking "+d.key+"… a browser window may flash open"); refresh(true)}
+  else if(d.act==="check-camp"){const c=S.campaigns.find(x=>x.folder===d.c); const keys=c?c.accounts.filter(a=>a.enabled).map(a=>a.key):[]; if(keys.length){await api("/api/check",{keys}); toast("Checking "+keys.length+" account"+(keys.length===1?"":"s")+" in "+c.name+"…"); refresh(true)}}
   else if(d.act==="login"){await api("/api/login",{key:d.key,api:d.api==="1"}); toast("A login window is opening on your screen. Log in there yourself."); refresh(true)}
   else if(d.act==="discard"){ if(confirm("Remove "+d.f+" from staging?")){await api("/api/discard",{campaign:d.c,file:d.f}); refresh(true)}}
   else if(d.act==="post"||d.act==="dry"){await postNow(d.c,d.f,d.act==="dry")}
